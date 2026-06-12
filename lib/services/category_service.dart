@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' hide Category;
 import '../models/category.dart';
+import 'database_helper.dart';
 
 class CategoryService extends ChangeNotifier {
   final List<Category> _categories = [];
@@ -7,6 +8,15 @@ class CategoryService extends ChangeNotifier {
   List<Category> get categories => List.unmodifiable(_categories);
 
   int get count => _categories.length;
+
+  Future<void> loadFromDatabase() async {
+    final rows = await DatabaseHelper.getCategories();
+    _categories.clear();
+    for (final row in rows) {
+      _categories.add(Category.fromMap(row));
+    }
+    notifyListeners();
+  }
 
   Category? findById(String id) {
     for (final c in _categories) {
@@ -22,15 +32,17 @@ class CategoryService extends ChangeNotifier {
     return null;
   }
 
-  void addCategory(Category category) {
+  Future<void> addCategory(Category category) async {
     if (findByName(category.name) != null) {
       throw ArgumentError('Une catégorie avec ce nom existe déjà');
     }
     _categories.add(category);
+    await DatabaseHelper.insertCategory(category.toMap());
     notifyListeners();
   }
 
-  void updateCategory(String id, {String? name, String? description}) {
+  Future<void> updateCategory(String id,
+      {String? name, String? description}) async {
     final index = _categories.indexWhere((c) => c.id == id);
     if (index == -1) {
       throw ArgumentError('Catégorie non trouvée');
@@ -45,15 +57,17 @@ class CategoryService extends ChangeNotifier {
       name: name,
       description: description,
     );
+    await DatabaseHelper.updateCategory(id, _categories[index].toMap());
     notifyListeners();
   }
 
-  void removeCategory(String id) {
+  Future<void> removeCategory(String id) async {
     _categories.removeWhere((c) => c.id == id);
+    await DatabaseHelper.deleteCategory(id);
     notifyListeners();
   }
 
-  void addSampleData() {
+  Future<void> addSampleData() async {
     final samples = [
       Category(name: 'Alimentation', description: 'Produits alimentaires'),
       Category(name: 'Boissons', description: 'Boissons diverses'),
@@ -64,6 +78,7 @@ class CategoryService extends ChangeNotifier {
     for (final cat in samples) {
       if (findByName(cat.name) == null) {
         _categories.add(cat);
+        await DatabaseHelper.insertCategory(cat.toMap());
       }
     }
     notifyListeners();

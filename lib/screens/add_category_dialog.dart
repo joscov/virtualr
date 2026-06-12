@@ -57,7 +57,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     try {
@@ -65,12 +65,14 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
         name: _nameController.text,
         description: _descController.text,
       );
-      context.read<CategoryService>().addCategory(category);
-      Navigator.pop(context);
+      await context.read<CategoryService>().addCategory(category);
+      if (mounted) Navigator.pop(context);
     } on ArgumentError catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     }
   }
 }

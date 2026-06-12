@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'services/database_helper.dart';
 import 'services/category_service.dart';
 import 'services/product_service.dart';
 import 'services/sale_service.dart';
@@ -10,20 +11,44 @@ import 'screens/sales_screen.dart';
 import 'screens/add_product_dialog.dart';
 import 'screens/add_category_dialog.dart';
 
-void main() {
-  runApp(const BoutiqueManagerApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await DatabaseHelper.initialize();
+
+  final categoryService = CategoryService();
+  final productService = ProductService();
+  final saleService = SaleService();
+
+  await categoryService.loadFromDatabase();
+  await productService.loadFromDatabase();
+  await saleService.loadFromDatabase();
+
+  runApp(BoutiqueManagerApp(
+    categoryService: categoryService,
+    productService: productService,
+    saleService: saleService,
+  ));
 }
 
 class BoutiqueManagerApp extends StatelessWidget {
-  const BoutiqueManagerApp({super.key});
+  final CategoryService categoryService;
+  final ProductService productService;
+  final SaleService saleService;
+
+  const BoutiqueManagerApp({
+    super.key,
+    required this.categoryService,
+    required this.productService,
+    required this.saleService,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => CategoryService()),
-        ChangeNotifierProvider(create: (_) => ProductService()),
-        ChangeNotifierProvider(create: (_) => SaleService()),
+        ChangeNotifierProvider.value(value: categoryService),
+        ChangeNotifierProvider.value(value: productService),
+        ChangeNotifierProvider.value(value: saleService),
       ],
       child: MaterialApp(
         title: 'Boutique Manager',
@@ -63,19 +88,24 @@ class _HomeScreenState extends State<HomeScreen> {
     'Ventes',
   ];
 
-  void _loadSampleData() {
+  Future<void> _loadSampleData() async {
     if (_sampleDataLoaded) return;
     final categoryService = context.read<CategoryService>();
     final productService = context.read<ProductService>();
-    categoryService.addSampleData();
+    await categoryService.addSampleData();
     final categoryIds =
         categoryService.categories.map((c) => c.id).toList();
-    productService.addSampleData(categoryIds);
+    await productService.addSampleData(categoryIds);
     _sampleDataLoaded = true;
   }
 
   @override
   Widget build(BuildContext context) {
+    final categoryService = context.watch<CategoryService>();
+    if (categoryService.count > 0) {
+      _sampleDataLoaded = true;
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_currentIndex]),
@@ -83,8 +113,8 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           if (!_sampleDataLoaded)
             TextButton.icon(
-              onPressed: () {
-                _loadSampleData();
+              onPressed: () async {
+                await _loadSampleData();
                 setState(() {});
               },
               icon: const Icon(Icons.data_array),

@@ -97,7 +97,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     final product = Product(
@@ -108,7 +108,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       categoryId: _selectedCategoryId!,
     );
 
-    context.read<ProductService>().addProduct(product);
-    Navigator.pop(context);
+    await context.read<ProductService>().addProduct(product);
+    if (mounted) Navigator.pop(context);
   }
 }

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/sale.dart';
+import 'database_helper.dart';
 
 class SaleService extends ChangeNotifier {
   final List<Sale> _sales = [];
@@ -10,8 +12,24 @@ class SaleService extends ChangeNotifier {
 
   double get totalRevenue => _sales.fold(0.0, (sum, s) => sum + s.total);
 
-  void addSale(Sale sale) {
+  Future<void> loadFromDatabase() async {
+    final rows = await DatabaseHelper.getSales();
+    _sales.clear();
+    for (final row in rows) {
+      final saleMap = {
+        'id': row['id'],
+        'items': jsonDecode(row['items'] as String),
+        'date': row['date'],
+        'customerName': row['customerName'],
+      };
+      _sales.add(Sale.fromMap(saleMap));
+    }
+    notifyListeners();
+  }
+
+  Future<void> addSale(Sale sale) async {
     _sales.add(sale);
+    await DatabaseHelper.insertSale(sale.toMap());
     notifyListeners();
   }
 
@@ -23,8 +41,9 @@ class SaleService extends ChangeNotifier {
     }
   }
 
-  void removeSale(String id) {
+  Future<void> removeSale(String id) async {
     _sales.removeWhere((s) => s.id == id);
+    await DatabaseHelper.deleteSale(id);
     notifyListeners();
   }
 

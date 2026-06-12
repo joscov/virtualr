@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/product.dart';
+import 'database_helper.dart';
 
 class ProductService extends ChangeNotifier {
   final List<Product> _products = [];
@@ -16,6 +17,15 @@ class ProductService extends ChangeNotifier {
 
   double get totalInventoryValue =>
       _products.fold(0.0, (sum, p) => sum + p.totalValue);
+
+  Future<void> loadFromDatabase() async {
+    final rows = await DatabaseHelper.getProducts();
+    _products.clear();
+    for (final row in rows) {
+      _products.add(Product.fromMap(row));
+    }
+    notifyListeners();
+  }
 
   Product? findById(String id) {
     try {
@@ -40,19 +50,20 @@ class ProductService extends ChangeNotifier {
         .toList();
   }
 
-  void addProduct(Product product) {
+  Future<void> addProduct(Product product) async {
     _products.add(product);
+    await DatabaseHelper.insertProduct(product.toMap());
     notifyListeners();
   }
 
-  void updateProduct(
+  Future<void> updateProduct(
     String id, {
     String? name,
     String? description,
     double? price,
     int? quantity,
     String? categoryId,
-  }) {
+  }) async {
     final index = _products.indexWhere((p) => p.id == id);
     if (index == -1) {
       throw ArgumentError('Produit non trouvé');
@@ -64,35 +75,39 @@ class ProductService extends ChangeNotifier {
       quantity: quantity,
       categoryId: categoryId,
     );
+    await DatabaseHelper.updateProduct(id, _products[index].toMap());
     notifyListeners();
   }
 
-  void removeProduct(String id) {
+  Future<void> removeProduct(String id) async {
     _products.removeWhere((p) => p.id == id);
+    await DatabaseHelper.deleteProduct(id);
     notifyListeners();
   }
 
-  bool reduceStock(String productId, int quantity) {
+  Future<bool> reduceStock(String productId, int quantity) async {
     final index = _products.indexWhere((p) => p.id == productId);
     if (index == -1) return false;
     final product = _products[index];
     if (product.quantity < quantity) return false;
     _products[index] = product.copyWith(quantity: product.quantity - quantity);
+    await DatabaseHelper.updateProduct(productId, _products[index].toMap());
     notifyListeners();
     return true;
   }
 
-  void addStock(String productId, int quantity) {
+  Future<void> addStock(String productId, int quantity) async {
     final index = _products.indexWhere((p) => p.id == productId);
     if (index == -1) {
       throw ArgumentError('Produit non trouvé');
     }
     final product = _products[index];
     _products[index] = product.copyWith(quantity: product.quantity + quantity);
+    await DatabaseHelper.updateProduct(productId, _products[index].toMap());
     notifyListeners();
   }
 
-  void addSampleData(List<String> categoryIds) {
+  Future<void> addSampleData(List<String> categoryIds) async {
     if (categoryIds.length < 3) return;
     final samples = [
       Product(
@@ -140,6 +155,7 @@ class ProductService extends ChangeNotifier {
     ];
     for (final product in samples) {
       _products.add(product);
+      await DatabaseHelper.insertProduct(product.toMap());
     }
     notifyListeners();
   }

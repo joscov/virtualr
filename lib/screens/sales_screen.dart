@@ -241,12 +241,12 @@ class _NewSaleScreenState extends State<NewSaleScreen> {
     });
   }
 
-  void _completeSale(BuildContext context) {
-    final productService = context.read<ProductService>();
-    final saleService = context.read<SaleService>();
+  Future<void> _completeSale(BuildContext ctx) async {
+    final productService = ctx.read<ProductService>();
+    final saleService = ctx.read<SaleService>();
 
     for (final item in _cartItems) {
-      productService.reduceStock(item.productId, item.quantity);
+      await productService.reduceStock(item.productId, item.quantity);
     }
 
     final sale = Sale(
@@ -255,11 +255,14 @@ class _NewSaleScreenState extends State<NewSaleScreen> {
           ? _customerController.text
           : null,
     );
-    saleService.addSale(sale);
+    await saleService.addSale(sale);
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (!mounted) return;
+    // ignore: use_build_context_synchronously
+    ScaffoldMessenger.of(ctx).showSnackBar(
       const SnackBar(content: Text('Vente enregistrée avec succès!')),
     );
-    Navigator.pop(context);
+    // ignore: use_build_context_synchronously
+    Navigator.pop(ctx);
   }
 }
